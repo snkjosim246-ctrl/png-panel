@@ -711,7 +711,30 @@ function drawShape(ctx, type, s, c1, c2, style){
     case "snowflake": pathSnow(ctx,s); ctx.strokeStyle=c1; ctx.lineWidth=Math.max(2,s*0.05); ctx.stroke(); break;
     case "note": pathNote(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
     case "balloon": pathBalloon(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
-    case "butterfly": pathButterfly(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "butterfly":
+      pathButterfly(ctx,s); fillOrStroke(ctx,style,c1,c2,lw);
+      /* a body + head so the four wings read as a butterfly, not a paw print */
+      ctx.beginPath(); ctx.ellipse(0, 0.02*s, s*0.075, s*0.3, 0, 0, Math.PI*2);
+      ctx.moveTo(s*0.075, -s*0.3); ctx.arc(0, -s*0.32, s*0.075, 0, Math.PI*2);
+      if(style === "outline"){ ctx.strokeStyle = c1; ctx.lineWidth = lw; ctx.stroke(); }
+      else { ctx.fillStyle = shade(c1, -0.38); ctx.fill(); }
+      break;
+    case "circle":
+      ctx.beginPath(); ctx.arc(0, 0, s*0.42, 0, Math.PI*2);
+      if(style === "outline"){ strokeMain(); }
+      else { ctx.fillStyle = c1; ctx.fill(); if(style === "duotone"){ ctx.beginPath(); ctx.arc(0, 0, s*0.24, 0, Math.PI*2); ctx.fillStyle = c2; ctx.fill(); } }
+      break;
+    case "airbubble":
+      /* round air bubble (ocean panels): a ring with a highlight, never the
+         speech-bubble glyph */
+      ctx.beginPath(); ctx.arc(0, 0, s*0.4, 0, Math.PI*2);
+      if(style === "outline"){ strokeMain(); }
+      else {
+        ctx.fillStyle = c1; ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = c1; ctx.lineWidth = Math.max(2, s*0.045); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-s*0.14, -s*0.16, s*0.09, 0, Math.PI*2); ctx.fillStyle = c1; ctx.fill();
+      }
+      break;
     case "fish": pathFish(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
     case "paw": pathPaw(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
     case "key": pathKey(ctx,s); ctx.strokeStyle=c1; ctx.lineWidth=Math.max(3,s*0.07); ctx.stroke(); break;
@@ -746,6 +769,7 @@ const TYPES = {
   butterfly:{label:"Butterfly",plural:"Butterflies"}, fish:{label:"Fish",plural:"Fish"}, paw:{label:"Paw print",plural:"Paw prints"},
   key:{label:"Key",plural:"Keys"}, gift:{label:"Gift",plural:"Gifts"}, flag:{label:"Flag",plural:"Flags"}, teardrop:{label:"Teardrop",plural:"Teardrops"},
   spiral:{label:"Spiral",plural:"Spirals"}, wave:{label:"Wave",plural:"Waves"}, clover:{label:"Clover",plural:"Clovers"}, gem:{label:"Gem",plural:"Gems"},
+  circle:{label:"Circle",plural:"Circles"}, airbubble:{label:"Air bubble",plural:"Air bubbles"},
   custom:{label:"Custom SVG",plural:"Custom SVGs"},
 };
 const TYPE_WORDS = {
@@ -758,7 +782,7 @@ const TYPE_WORDS = {
   sun:["sun","suns","sunshine"], bolt:["bolt","bolts","lightning","thunderbolt"], cloud:["cloud","clouds"], snowflake:["snowflake","snowflakes","snow"],
   note:["note","notes","music"], balloon:["balloon","balloons"], butterfly:["butterfly","butterflies"], fish:["fish","fishes"],
   paw:["paw","paws"], key:["key","keys"], gift:["gift","gifts","present","presents"], flag:["flag","flags","banner flag"],
-  teardrop:["teardrop","teardrops","drop","drops","droplet"], spiral:["spiral","spirals","swirl"], wave:["wave","waves"], clover:["clover","clovers","shamrock"], gem:["gem","gems","jewel","crystal"], custom:["custom"],
+  teardrop:["teardrop","teardrops","drop","drops","droplet"], spiral:["spiral","spirals","swirl"], wave:["wave","waves"], clover:["clover","clovers","shamrock"], gem:["gem","gems","jewel","crystal"], circle:["circle","circles","dot","dots","round"], airbubble:[], custom:["custom"],
 };
 const COLOR_WORDS = {
   red:"#e03131", crimson:"#c2255c", orange:"#f08c00", gold:"#e8b33c", golden:"#e8b33c", yellow:"#f2c531",
@@ -987,7 +1011,7 @@ function parsePrompt(text){
   const hslAdj = (hex, kind) => {
     const { r, g, b } = hexToRgb(hex); const R = r/255, G = g/255, B = b/255;
     const mx = Math.max(R, G, B), mn = Math.min(R, G, B); let h = 0, s = 0; const l = (mx + mn)/2;
-    if(mx !== mn){ const d = mx - mn; s = l > 0.5 ? d/(2 - mx - mn) : d/(mx - mn); if(mx === R) h = ((G - B)/d + (G < B ? 6 : 0)); else if(mx === G) h = (B - R)/d + 2; else h = (R - G)/d + 4; h *= 60; }
+    if(mx !== mn){ const d = mx - mn; s = l > 0.5 ? d/(2 - mx - mn) : d/(mx + mn); if(mx === R) h = ((G - B)/d + (G < B ? 6 : 0)); else if(mx === G) h = (B - R)/d + 2; else h = (R - G)/d + 4; h *= 60; }
     let nl = l, ns = s;
     if(kind === "dark" || kind === "deep") nl = l - 0.16 * l;
     else if(kind === "light" || kind === "pale") nl = l + 0.18 * (1 - l);
@@ -1096,6 +1120,15 @@ function parsePrompt(text){
   if(pastelMood) for(const k of Object.keys(typeColors)) typeColors[k] = hslAdj(typeColors[k], "pastel");
   else if(softMood) for(const k of Object.keys(typeColors)) typeColors[k] = hslAdj(typeColors[k], "soft");
   for(const k of Object.keys(typeColors)) if(excludedColors.includes(typeColors[k])) delete typeColors[k];
+  /* "bubbles" in an ocean/sea panel are round AIR bubbles — the library's
+     bubble glyph is a speech bubble, which is wrong underwater. Remap the
+     type (count + bound colour + chip) when the prompt names that world. */
+  if(counts.bubble && /\b(ocean|sea|underwater|aquatic|marine|seaside)\b/.test(raw.toLowerCase())){
+    counts.airbubble = counts.bubble; delete counts.bubble;
+    if(typeColors.bubble !== undefined){ typeColors.airbubble = typeColors.bubble; delete typeColors.bubble; }
+    const ti = typesFound.indexOf("bubble"); if(ti >= 0) typesFound[ti] = "airbubble";
+    for(let k = 0; k < chips.length; k++) if(chips[k].startsWith("Bubble ×")) chips[k] = "Air bubble × " + counts.airbubble;
+  }
   const unknown = [];
   tokens.forEach((t, i) => { if(!used[i] && !STOPWORDS.has(t) && !wordToType[t] && COLOR_WORDS[t] === undefined && numAt(i) === null && t.length > 1){ if(!unknown.includes(t)) unknown.push(t); } });
   return { counts, palette, style, layout, bg, bgColor, chips, unknown, typesFound, typeColors };
