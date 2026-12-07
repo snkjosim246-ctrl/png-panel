@@ -828,14 +828,32 @@ function arrange(){
       el.rot = 0;
     });
   } else {
+    /* scattered: seeded random placement WITH minimum separation —
+       rejection-sample each element until its bounding circle clears
+       every already-placed element (centre distance >= 92% of the two
+       radii summed), keeping the best attempt if the panel is crowded.
+       Pure random placement used to pile crowns and stars on top of
+       each other in the centre. */
     const rng = mulberry32(state.seed);
     const base = P * 0.17 * state.sizeScale;
+    const placed = [];
     list.forEach(el => {
       el.size = base * (0.75 + rng() * 0.6);
       const m = el.size * 0.6;
-      el.x = m + rng() * (P - 2*m);
-      el.y = m + rng() * (P - 2*m);
+      let bx = P / 2, by = P / 2, bestScore = -1;
+      for(let attempt = 0; attempt < 80; attempt++){
+        const x = m + rng() * (P - 2 * m), y = m + rng() * (P - 2 * m);
+        let score = Infinity;
+        for(const o of placed){
+          const need = (el.size + o.size) * 0.5 * 0.92;
+          score = Math.min(score, Math.hypot(x - o.x, y - o.y) / need);
+        }
+        if(score >= 1){ bx = x; by = y; bestScore = score; break; }
+        if(score > bestScore){ bestScore = score; bx = x; by = y; }
+      }
+      el.x = bx; el.y = by;
       el.rot = Math.round(rng() * 50 - 25);
+      placed.push(el);
     });
   }
 }
@@ -1049,6 +1067,9 @@ function parsePrompt(text){
       const pe = parseInt(eachM[1], 10);
       typesFound.forEach(t => counts[t] = pe);
       chips.push("× " + pe + " of each");
+      /* "of each" is the count phrase itself — both words are consumed
+         by it, so "each" must never surface as an unknown word */
+      tokens.forEach((t, i) => { if(t === "each" || t === "of") used[i] = true; });
     }
     else if(specified === 0){
       const total = totalCount || 12;
