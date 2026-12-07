@@ -283,6 +283,13 @@
           <p class="prompt-status" id="promptStatus" role="status"></p>
           <div class="parse-chips" id="parseChips" aria-live="polite"></div>
           <div class="sub-block">
+            <div class="field"><label for="refineText">Refine <span class="hint">change the current panel — nothing restarts</span></label>
+            <textarea id="refineText" rows="2" placeholder="e.g. make the stars blue · add 4 more hearts · make it bigger · remove 2 crowns · shuffle"></textarea></div>
+            <button type="button" class="btn" id="refineApply" style="width:100%">Refine current panel</button>
+            <button type="button" class="btn" id="refineUndo" style="width:100%;margin-top:6px" hidden>↩ Undo refine</button>
+            <p class="prompt-status" id="refineStatus" role="status"></p>
+          </div>
+          <div class="sub-block">
             <p class="lede" style="margin-bottom:6px">Examples — tap to fill:</p>
             <div class="chips" id="exampleChips">
               <button type="button" data-ex="12 gold stars and pink hearts, scattered, duotone">Stars &amp; hearts</button>
@@ -300,7 +307,7 @@
           <div class="sub-block">
             <div class="ctl">
               <div class="ctl-head"><label for="countRange">Element count</label><output id="countOut">12</output></div>
-              <input type="range" id="countRange" min="1" max="60" step="1" value="12" />
+              <input type="range" id="countRange" min="1" max="200" step="1" value="12" />
             </div>
             <div class="field">
               <label>Layout</label>
@@ -319,10 +326,20 @@
             </div>
             <div class="ctl">
               <div class="ctl-head"><label for="sizeRange">Element size</label><output id="sizeOut">100%</output></div>
-              <input type="range" id="sizeRange" min="40" max="200" step="5" value="100" />
+              <input type="range" id="sizeRange" min="20" max="400" step="5" value="100" />
             </div>
             <button type="button" class="btn" id="arrangeBtn" style="width:100%">Re-arrange layout</button>
           </div>
+        </section>
+
+        <section aria-labelledby="h-customsvg">
+          <h2 id="h-customsvg">Custom SVG <span class="hint">your own element</span></h2>
+          <div class="field"><label for="svgPaste">Paste SVG markup (path-based SVGs supported)</label>
+          <textarea id="svgPaste" rows="3" placeholder="&lt;svg viewBox=&quot;0 0 100 100&quot;&gt;&lt;path d=&quot;M...&quot;/&gt;&lt;/svg&gt;" spellcheck="false"></textarea></div>
+          <div class="btn-row"><button type="button" class="btn" id="svgAddBtn">Add as element</button>
+          <label class="file-btn" for="svgUpload" style="flex:1;text-align:center">⬆ Upload .svg</label>
+          <input type="file" id="svgUpload" accept=".svg,image/svg+xml" hidden /></div>
+          <p class="export-note" id="svgStatus">Supported: &lt;path&gt; elements (any fill). Other shapes are converted from their outline where possible; gradients/filters are not carried — the element is recoloured with the selected element colour like every other shape.</p>
         </section>
 
         <section aria-labelledby="h-colours">
@@ -364,6 +381,9 @@
             </select>
           </div>
           <p class="export-note">Stock sites expect a long edge of at least 4000 px for PNG panels. 5000 px is the safe default.</p>
+          <div class="field" style="margin-top:10px"><label>Custom size — any width × height (100–10000 px)</label>
+          <div class="color-row"><input type="number" id="customW" min="100" max="10000" step="10" value="5000" aria-label="Custom panel width" /><span>×</span><input type="number" id="customH" min="100" max="10000" step="10" value="5000" aria-label="Custom panel height" /><button type="button" class="btn" id="applyCustomSize">Apply</button></div>
+          <p class="export-note">Presets above are examples only. Custom sizes export at exactly the W×H you set.</p></div>
         </section>
 
         <section aria-labelledby="h-image">
@@ -576,6 +596,30 @@ function pathRibbonTail(ctx, s, dir){
   ctx.closePath();
 }
 
+
+function poly(ctx,s,n,rot){ ctx.beginPath(); for(let i=0;i<n;i++){ const a=(rot||0)+i*2*Math.PI/n; const x=Math.cos(a)*s*0.48,y=Math.sin(a)*s*0.48; i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.closePath(); }
+function pathDiamond(ctx,s){ ctx.beginPath(); ctx.moveTo(0,-s*0.5); ctx.lineTo(s*0.36,0); ctx.lineTo(0,s*0.5); ctx.lineTo(-s*0.36,0); ctx.closePath(); }
+function pathTriangle(ctx,s){ ctx.beginPath(); ctx.moveTo(0,-s*0.48); ctx.lineTo(s*0.46,s*0.4); ctx.lineTo(-s*0.46,s*0.4); ctx.closePath(); }
+function pathMoon(ctx,s){ ctx.beginPath(); ctx.arc(0,0,s*0.48,Math.PI*0.32,Math.PI*1.68,false); ctx.arc(s*0.22,0,s*0.38,Math.PI*1.55,Math.PI*0.45,true); ctx.closePath(); }
+function pathSun(ctx,s){ ctx.beginPath(); for(let i=0;i<16;i++){ const a=i*Math.PI/8, r=i%2?s*0.3:s*0.5; const x=Math.cos(a)*r,y=Math.sin(a)*r; i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.closePath(); }
+function pathBolt(ctx,s){ ctx.beginPath(); ctx.moveTo(s*0.12,-s*0.5); ctx.lineTo(-s*0.28,s*0.08); ctx.lineTo(-s*0.02,s*0.08); ctx.lineTo(-s*0.14,s*0.5); ctx.lineTo(s*0.3,-s*0.1); ctx.lineTo(s*0.03,-s*0.1); ctx.closePath(); }
+function pathCloud(ctx,s){ ctx.beginPath(); ctx.arc(-s*0.2,s*0.08,s*0.24,Math.PI*0.5,Math.PI*1.5); ctx.arc(0,-s*0.1,s*0.3,Math.PI*0.95,Math.PI*1.95); ctx.arc(s*0.24,s*0.08,s*0.22,Math.PI*1.4,Math.PI*0.5); ctx.closePath(); }
+function pathSnow(ctx,s){ ctx.beginPath(); for(let k=0;k<6;k++){ const a=k*Math.PI/3, x=Math.cos(a)*s*0.48, y=Math.sin(a)*s*0.48; ctx.moveTo(0,0); ctx.lineTo(x,y); const mx=Math.cos(a)*s*0.3,my=Math.sin(a)*s*0.3; [a-0.6,a+0.6].forEach(b=>{ ctx.moveTo(mx,my); ctx.lineTo(mx+Math.cos(b)*s*0.16, my+Math.sin(b)*s*0.16); }); } }
+function pathNote(ctx,s){ ctx.beginPath(); ctx.ellipse(-s*0.16,s*0.3,s*0.2,s*0.14,-0.3,0,Math.PI*2); ctx.moveTo(s*0.02,-s*0.44); ctx.lineTo(s*0.02,s*0.28); ctx.lineTo(s*0.36,s*0.2); ctx.lineTo(s*0.36,-s*0.3); ctx.closePath(); }
+function pathBalloon(ctx,s){ ctx.beginPath(); ctx.ellipse(0,-s*0.14,s*0.34,s*0.38,0,0,Math.PI*2); ctx.moveTo(-s*0.05,s*0.26); ctx.lineTo(s*0.05,s*0.26); ctx.lineTo(0,s*0.36); ctx.closePath(); ctx.moveTo(0,s*0.36); ctx.quadraticCurveTo(s*0.14,s*0.44,0,s*0.5); }
+function pathButterfly(ctx,s){ ctx.beginPath(); ctx.ellipse(-s*0.24,-s*0.14,s*0.22,s*0.16,-0.5,0,Math.PI*2); ctx.moveTo(0,0); ctx.ellipse(s*0.24,-s*0.14,s*0.22,s*0.16,0.5,0,Math.PI*2); ctx.moveTo(0,s*0.05); ctx.ellipse(-s*0.2,s*0.2,s*0.17,s*0.13,0.5,0,Math.PI*2); ctx.moveTo(0,s*0.05); ctx.ellipse(s*0.2,s*0.2,s*0.17,s*0.13,-0.5,0,Math.PI*2); }
+function pathFish(ctx,s){ ctx.beginPath(); ctx.moveTo(-s*0.48,0); ctx.quadraticCurveTo(-s*0.1,-s*0.34,s*0.22,0); ctx.quadraticCurveTo(-s*0.1,s*0.34,-s*0.48,0); ctx.moveTo(s*0.22,0); ctx.lineTo(s*0.48,-s*0.26); ctx.lineTo(s*0.48,s*0.26); ctx.closePath(); }
+function pathPaw(ctx,s){ ctx.beginPath(); ctx.ellipse(0,s*0.18,s*0.26,s*0.2,0,0,Math.PI*2); [[-0.34,-0.08],[-0.12,-0.26],[0.12,-0.26],[0.34,-0.08]].forEach(([fx,fy])=>{ ctx.moveTo(s*fx+s*0.09,s*fy); ctx.arc(s*fx,s*fy,s*0.09,0,Math.PI*2); }); }
+function pathKey(ctx,s){ ctx.beginPath(); ctx.arc(-s*0.2,0,s*0.24,0,Math.PI*2); ctx.moveTo(0,0); ctx.lineTo(s*0.46,0); ctx.lineTo(s*0.46,s*0.2); ctx.moveTo(s*0.3,0); ctx.lineTo(s*0.3,s*0.15); }
+function pathGift(ctx,s){ ctx.beginPath(); ctx.rect(-s*0.4,-s*0.02,s*0.8,s*0.46); ctx.moveTo(-s*0.46,-s*0.2); ctx.rect(-s*0.46,-s*0.2,s*0.92,s*0.18); ctx.moveTo(0,-s*0.2); ctx.bezierCurveTo(-s*0.3,-s*0.52,s*0.3,-s*0.52,0,-s*0.2); }
+function pathFlag(ctx,s){ ctx.beginPath(); ctx.moveTo(-s*0.4,-s*0.46); ctx.lineTo(-s*0.4,s*0.48); ctx.moveTo(-s*0.4,-s*0.4); ctx.quadraticCurveTo(0,-s*0.52,s*0.44,-s*0.34); ctx.lineTo(s*0.44,s*0.02); ctx.quadraticCurveTo(0,-s*0.14,-s*0.4,-s*0.04); ctx.closePath(); }
+function pathDrop(ctx,s){ ctx.beginPath(); ctx.moveTo(0,-s*0.5); ctx.bezierCurveTo(s*0.34,-s*0.05,s*0.42,s*0.14,s*0.42,s*0.26); ctx.bezierCurveTo(s*0.42,s*0.46,s*0.22,s*0.5,0,s*0.5); ctx.bezierCurveTo(-s*0.22,s*0.5,-s*0.42,s*0.46,-s*0.42,s*0.26); ctx.bezierCurveTo(-s*0.42,s*0.14,-s*0.34,-s*0.05,0,-s*0.5); ctx.closePath(); }
+function pathWave(ctx,s){ ctx.beginPath(); ctx.moveTo(-s*0.5,s*0.1); ctx.bezierCurveTo(-s*0.25,-s*0.3,0,s*0.3,s*0.25,-s*0.1); ctx.bezierCurveTo(s*0.38,-s*0.24,s*0.48,-s*0.12,s*0.5,0); ctx.lineTo(s*0.5,s*0.22); ctx.bezierCurveTo(0,s*0.5,-s*0.25,-s*0.05,-s*0.5,s*0.32); ctx.closePath(); }
+function pathClover(ctx,s){ ctx.beginPath(); [[-0.17,-0.17],[0.17,-0.17],[-0.17,0.15],[0.17,0.15]].forEach(([fx,fy])=>{ ctx.moveTo(s*fx+s*0.19,s*fy); ctx.arc(s*fx,s*fy,s*0.19,0,Math.PI*2); }); ctx.moveTo(0,s*0.28); ctx.quadraticCurveTo(s*0.1,s*0.44,s*0.24,s*0.48); }
+function pathGem(ctx,s){ ctx.beginPath(); ctx.moveTo(-s*0.46,-s*0.18); ctx.lineTo(-s*0.24,-s*0.44); ctx.lineTo(s*0.24,-s*0.44); ctx.lineTo(s*0.46,-s*0.18); ctx.lineTo(0,s*0.48); ctx.closePath(); ctx.moveTo(-s*0.46,-s*0.18); ctx.lineTo(s*0.46,-s*0.18); ctx.moveTo(-s*0.24,-s*0.44); ctx.lineTo(-s*0.1,-s*0.18); ctx.lineTo(0,s*0.48); ctx.moveTo(s*0.24,-s*0.44); ctx.lineTo(s*0.1,-s*0.18); ctx.lineTo(0,s*0.48); }
+function pathSpiral(ctx,s){ ctx.beginPath(); for(let i=0;i<=90;i++){ const a=i*0.22, r=s*0.5*(i/90); const x=Math.cos(a)*r,y=Math.sin(a)*r; i?ctx.lineTo(x,y):ctx.moveTo(x,y);} }
+function fillOrStroke(ctx,style,c1,c2,lw){ if(CUR_PATH){ const tp=CUR_PATH; CUR_PATH=null; if(style==="outline"){ ctx.strokeStyle=c1; ctx.lineWidth=lw; ctx.stroke(tp); } else { ctx.fillStyle=c1; ctx.fill(tp,"evenodd"); if(style==="duotone"){ ctx.strokeStyle=c2; ctx.lineWidth=lw*0.6; ctx.stroke(tp); } } return; } if(style==="outline"){ ctx.strokeStyle=c1; ctx.lineWidth=lw; ctx.stroke(); } else { ctx.fillStyle=c1; ctx.fill("evenodd"); if(style==="duotone"){ ctx.strokeStyle=c2; ctx.lineWidth=lw*0.6; ctx.stroke(); } } }
+
 function drawShape(ctx, type, s, c1, c2, style){
   const lw = Math.max(2, s*0.055);
   ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -657,9 +701,34 @@ function drawShape(ctx, type, s, c1, c2, style){
         if(style === "duotone"){ ctx.beginPath(); ctx.moveTo(-s*0.3, -s*0.12); ctx.lineTo(s*0.3, -s*0.12); ctx.moveTo(-s*0.3, s*0.05); ctx.lineTo(s*0.16, s*0.05); ctx.strokeStyle = c2; ctx.lineWidth = lw*0.8; ctx.stroke(); }
       }
       break;
+    case "diamond": pathDiamond(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "triangle": pathTriangle(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "hexagon": poly(ctx,s,6,-Math.PI/2); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "moon": pathMoon(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "sun": pathSun(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "bolt": pathBolt(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "cloud": pathCloud(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "snowflake": pathSnow(ctx,s); ctx.strokeStyle=c1; ctx.lineWidth=Math.max(2,s*0.05); ctx.stroke(); break;
+    case "note": pathNote(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "balloon": pathBalloon(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "butterfly": pathButterfly(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "fish": pathFish(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "paw": pathPaw(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "key": pathKey(ctx,s); ctx.strokeStyle=c1; ctx.lineWidth=Math.max(3,s*0.07); ctx.stroke(); break;
+    case "gift": pathGift(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "flag": pathFlag(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "teardrop": pathDrop(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "spiral": pathSpiral(ctx,s); ctx.strokeStyle=c1; ctx.lineWidth=Math.max(2,s*0.05); ctx.stroke(); break;
+    case "wave": pathWave(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "clover": pathClover(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "gem": pathGem(ctx,s); fillOrStroke(ctx,style,c1,c2,lw); break;
+    case "custom": if(elPaths(ctx,s)){ fillOrStroke(ctx,style,c1,c2,lw); } break;
   }
 }
 
+
+let CUR_EL=null; let CUR_PATH=null;
+function elPaths(ctx,s){ const el=CUR_EL; if(!el||!el.custom||!el.custom.length) return false; const bb=el.customBox||{minX:0,minY:0,w:100,h:100}; const k=s/Math.max(bb.w||100,bb.h||100); const m=new DOMMatrix().translate(-(bb.minX+(bb.w||100)/2)*k,-(bb.minY+(bb.h||100)/2)*k).scale(k,k); const tp=new Path2D(); el.custom.forEach(d=>{ try{ tp.addPath(new Path2D(d), m); }catch(e){} }); CUR_PATH=tp; return true; }
 const TYPES = {
   star:    { label: "Star",    plural: "Stars" },
   heart:   { label: "Heart",   plural: "Hearts" },
@@ -671,6 +740,13 @@ const TYPES = {
   sparkle: { label: "Sparkle", plural: "Sparkles" },
   badge:   { label: "Badge",   plural: "Badges" },
   bubble:  { label: "Bubble",  plural: "Bubbles" },
+  diamond:{label:"Diamond",plural:"Diamonds"}, triangle:{label:"Triangle",plural:"Triangles"}, hexagon:{label:"Hexagon",plural:"Hexagons"},
+  moon:{label:"Moon",plural:"Moons"}, sun:{label:"Sun",plural:"Suns"}, bolt:{label:"Bolt",plural:"Bolts"}, cloud:{label:"Cloud",plural:"Clouds"},
+  snowflake:{label:"Snowflake",plural:"Snowflakes"}, note:{label:"Music note",plural:"Music notes"}, balloon:{label:"Balloon",plural:"Balloons"},
+  butterfly:{label:"Butterfly",plural:"Butterflies"}, fish:{label:"Fish",plural:"Fish"}, paw:{label:"Paw print",plural:"Paw prints"},
+  key:{label:"Key",plural:"Keys"}, gift:{label:"Gift",plural:"Gifts"}, flag:{label:"Flag",plural:"Flags"}, teardrop:{label:"Teardrop",plural:"Teardrops"},
+  spiral:{label:"Spiral",plural:"Spirals"}, wave:{label:"Wave",plural:"Waves"}, clover:{label:"Clover",plural:"Clovers"}, gem:{label:"Gem",plural:"Gems"},
+  custom:{label:"Custom SVG",plural:"Custom SVGs"},
 };
 const TYPE_WORDS = {
   star: ["star", "stars"], heart: ["heart", "hearts", "love"], leaf: ["leaf", "leaves", "leafy"],
@@ -678,6 +754,11 @@ const TYPE_WORDS = {
   crown: ["crown", "crowns"], ribbon: ["ribbon", "ribbons", "banner", "banners"],
   sparkle: ["sparkle", "sparkles", "glitter", "twinkle"], badge: ["badge", "badges", "seal", "seals", "emblem", "emblems"],
   bubble: ["bubble", "bubbles", "speech", "chat"],
+  diamond:["diamond","diamonds"], triangle:["triangle","triangles"], hexagon:["hexagon","hexagons"], moon:["moon","moons","crescent"],
+  sun:["sun","suns","sunshine"], bolt:["bolt","bolts","lightning","thunderbolt"], cloud:["cloud","clouds"], snowflake:["snowflake","snowflakes","snow"],
+  note:["note","notes","music"], balloon:["balloon","balloons"], butterfly:["butterfly","butterflies"], fish:["fish","fishes"],
+  paw:["paw","paws"], key:["key","keys"], gift:["gift","gifts","present","presents"], flag:["flag","flags","banner flag"],
+  teardrop:["teardrop","teardrops","drop","drops","droplet"], spiral:["spiral","spirals","swirl"], wave:["wave","waves"], clover:["clover","clovers","shamrock"], gem:["gem","gems","jewel","crystal"], custom:["custom"],
 };
 const COLOR_WORDS = {
   red:"#e03131", crimson:"#c2255c", orange:"#f08c00", gold:"#e8b33c", golden:"#e8b33c", yellow:"#f2c531",
@@ -693,7 +774,7 @@ const STOPWORDS = new Set(["a","an","the","of","with","and","on","in","for","my"
 /* ================= State ================= */
 let uid = 1;
 const state = {
-  panel: 5000,
+  panel: 5000, panelH: 5000,
   bg: "transparent", bgColor: "#f6e8c8",
   layout: "grid", style: "flat",
   palette: ["#e8b33c"],
@@ -761,7 +842,7 @@ function arrange(){
 
 /* ================= Rendering ================= */
 const preview = $("preview"), pctx = preview.getContext("2d");
-function drawElement(ctx, el){
+function drawElement(ctx, el){ CUR_EL=el;
   ctx.save();
   ctx.translate(el.x, el.y);
   ctx.rotate(el.rot * Math.PI / 180);
@@ -776,7 +857,7 @@ function drawElement(ctx, el){
 function paintScene(ctx, W){
   const P = state.panel, k = W / P;
   ctx.save();
-  ctx.clearRect(0, 0, W, W);
+  ctx.clearRect(0, 0, W, W * ((state.panelH||state.panel)/state.panel));
   if(state.bg === "white"){ ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, W); }
   else if(state.bg === "colour"){ ctx.fillStyle = state.bgColor; ctx.fillRect(0, 0, W, W); }
   ctx.scale(k, k);
@@ -933,14 +1014,14 @@ function syncAll(){
   $("bgColorRow").hidden = state.bg !== "colour";
   $("bgColor").value = state.bgColor; $("bgHex").value = state.bgColor;
   $("panelSize").value = String(state.panel);
-  $("sizeChip").textContent = state.panel + " × " + state.panel + " px";
-  $("zoomSize").textContent = state.panel + " × " + state.panel + " px";
+  $("sizeChip").textContent = state.panel + " × " + (state.panelH || state.panel) + " px";
+  $("zoomSize").textContent = state.panel + " × " + (state.panelH || state.panel) + " px";
   $("sizeWarn").hidden = state.panel >= 4000;
   $("canvasFrame").classList.toggle("checker", state.bg === "transparent");
   renderPalette(); renderDetails(); renderSelPanel();
 }
 function renderDetails(){
-  $("dSize").textContent = state.panel + " × " + state.panel;
+  $("dSize").textContent = state.panel + " × " + (state.panelH || state.panel);
   $("dCount").textContent = state.elements.length + " (" + state.elements.filter(e => e.visible).length + " visible)";
   $("dBg").textContent = state.bg === "transparent" ? "Transparent" : state.bg === "white" ? "White" : state.bgColor;
   $("dStyle").textContent = state.style[0].toUpperCase() + state.style.slice(1);
@@ -1179,7 +1260,7 @@ function download(blob, name){
 }
 function baseName(){ return ($("fileName").value || "png-panel").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-").toLowerCase() || "png-panel"; }
 function renderPanelCanvas(){
-  const c = document.createElement("canvas"); c.width = state.panel; c.height = state.panel;
+  const c = document.createElement("canvas"); c.width = state.panel; c.height = state.panelH||state.panel;
   paintScene(c.getContext("2d"), state.panel);
   return c;
 }
@@ -1244,7 +1325,7 @@ $("exportMain").addEventListener("click", async () => {
 $("topExport").addEventListener("click", () => $("exportBlock").scrollIntoView({ behavior: "smooth", block: "start" }));
 
 /* ================= Inspector wiring ================= */
-Object.keys(TYPES).forEach(type => {
+Object.keys(TYPES).filter(t => t !== "custom").forEach(type => {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = "+ " + TYPES[type].label;
   b.addEventListener("click", () => {
@@ -1337,5 +1418,69 @@ window.PNGPANEL = {
 applyPrompt($("promptText").value);
 syncAll();
 </script>
-  </body>
+  
+<script id="png-unlimited">
+(function(){
+ function $(id){return document.getElementById(id);}
+ var ab=$("applyCustomSize"); if(ab) ab.addEventListener("click",function(){ var w=Math.max(100,Math.min(10000,+($("customW").value||5000))); var h=Math.max(100,Math.min(10000,+($("customH").value||5000))); var old=state.panel; state.panel=w; state.panelH=h; var kx=w/old, ky=h/old; state.elements.forEach(function(e){e.x*=kx;e.y*=ky;}); $("sizeChip").textContent=w+" × "+h+" px"; if(typeof render==="function")render(); if(typeof syncAll==="function")syncAll(); });
+ function addCustom(text){ var ds=[...text.matchAll(/<path[^>]*\bd="([^"]+)"/g)].map(m=>m[1]); if(!ds.length){ var sh=[...text.matchAll(/<(rect|circle|ellipse|polygon|polyline|line)[^>]*>/g)]; if(sh.length){ $("svgStatus").textContent="No <path> found. This SVG uses basic shapes only — please convert shapes to paths in any free editor (e.g. 'Path → Object to Path') and paste again."; return; } $("svgStatus").textContent="No <path d=...> found in that SVG — nothing added."; return; }
+   var nums=text.match(/-?\d*\.?\d+/g)||[]; var vb=text.match(/viewBox="([^"]+)"/); var box={minX:0,minY:0,w:100,h:100}; if(vb){ var p=vb[1].trim().split(/[\s,]+/).map(Number); if(p.length===4) box={minX:p[0],minY:p[1],w:p[2],h:p[3]}; }
+   var color=(state.palette&&state.palette[0])||"#e8b33c"; var el=makeElement("custom",color,state.style); el.custom=ds; el.customBox=box; el.size=state.panel*0.16*state.sizeScale; state.elements.push(el); state.selectedId=el.id; render(); syncAll(); $("svgStatus").textContent="Custom SVG added ("+ds.length+" path(s)). Recolour it from Selected Element like any other shape."; }
+ var b=$("svgAddBtn"); if(b) b.addEventListener("click",function(){ addCustom($("svgPaste").value||""); });
+ var u=$("svgUpload"); if(u) u.addEventListener("change",function(){ var f=u.files[0]; if(!f) return; f.text().then(function(tx){ $("svgPaste").value=tx; addCustom(tx); }); });
+})();
+</script>
+
+<script id="png-refine">
+(function(){
+ function $(id){return document.getElementById(id);}
+ var P=window.PNGPANEL; if(!P) return; var S=P.state;
+ var CW={red:"#e03131",crimson:"#c2255c",orange:"#f08c00",gold:"#e8b33c",golden:"#e8b33c",yellow:"#f2c531",green:"#3d9e50",mint:"#7fd6a4",teal:"#12a5a5",turquoise:"#2bb3a3",blue:"#2f6fd0",navy:"#1f3a6e",sky:"#6db3e8",purple:"#7b2d8b",violet:"#7048c9",lavender:"#b49ae0",pink:"#ef7fb0",magenta:"#d6336c",coral:"#ff7f5c",peach:"#ffb38a",brown:"#8a5a2b",maroon:"#7a2230",black:"#22252b",white:"#ffffff",silver:"#c0c6cf",grey:"#8a929e",gray:"#8a929e",cream:"#f6e8c8"};
+ var TW={}; Object.keys({star:1,heart:1,leaf:1,flower:1,arrow:1,crown:1,ribbon:1,sparkle:1,badge:1,bubble:1,diamond:1,triangle:1,hexagon:1,moon:1,sun:1,bolt:1,cloud:1,snowflake:1,note:1,balloon:1,butterfly:1,fish:1,paw:1,key:1,gift:1,flag:1,teardrop:1,spiral:1,wave:1,clover:1,gem:1}).forEach(function(k){TW[k]=[k,k+"s"];}); TW.leaf=["leaf","leaves"]; TW.fish=["fish"]; TW.paw=["paw","paws","paw print"]; TW.note=["note","notes","music note"]; TW.bolt=["bolt","bolts","lightning"];
+ var snap=null;
+ function findType(t){ for(var k in TW){ for(var i=0;i<TW[k].length;i++){ if(new RegExp("\\b"+TW[k][i]+"\\b").test(t)) return k; } } return null; }
+ function applyRefine(){
+   var t=" "+($("refineText").value||"").toLowerCase().replace(/[^a-z0-9#\s-]/g," ")+" ";
+   var done=[];
+   snap=JSON.stringify({elements:S.elements,spec:S.spec,palette:S.palette,layout:S.layout,style:S.style,sizeScale:S.sizeScale,seed:S.seed,bg:S.bg,bgColor:S.bgColor});
+   var type=findType(t);
+   var hexM=t.match(/#[0-9a-f]{6}\b/)||t.match(/#[0-9a-f]{3}\b/); var hex=hexM?hexM[0]:null;
+   if(hex&&hex.length===4) hex="#"+hex[1]+hex[1]+hex[2]+hex[2]+hex[3]+hex[3];
+   if(!hex){ for(var w in CW){ if(new RegExp("\\b"+w+"\\b").test(t)){ hex=CW[w]; break; } } }
+   var numM=t.match(/\b(\d{1,3})\b/); var num=numM?parseInt(numM[1],10):null;
+   if(/\b(add|more|extra)\b/.test(t)&&type){
+     var n=num||1; var tmpl=S.elements.filter(function(e){return !e.img;})[0];
+     var col=(S.spec.typeColors&&S.spec.typeColors[type])||(tmpl?tmpl.color:"#e8b33c"); if(hex) col=hex;
+     var maxId=S.elements.reduce(function(a,e){return Math.max(a,e.id);},0);
+     for(var i=0;i<n;i++){ S.elements.push({id:++maxId,type:type,x:S.panel/2+((i%5)-2)*120,y:(S.panelH||S.panel)/2+((i%3)-1)*120,size:S.panel*0.16*S.sizeScale,rot:0,color:col,color2:col,style:S.style,visible:true,img:null}); }
+     S.spec.counts[type]=(S.spec.counts[type]||0)+n; done.push("added "+n+" "+type);
+   } else if(/\b(remove|delete|fewer)\b/.test(t)&&type){
+     var n2=num||1, removed=0;
+     for(var j=S.elements.length-1;j>=0&&removed<n2;j--){ if(S.elements[j].type===type){ S.elements.splice(j,1); removed++; } }
+     if(removed){ S.spec.counts[type]=Math.max(0,(S.spec.counts[type]||0)-removed); done.push("removed "+removed+" "+type); }
+   } else if(hex){
+     var list=S.elements.filter(function(e){return !e.img&&(!type||e.type===type);});
+     list.forEach(function(e){ e.color=hex; });
+     if(type){ S.spec.typeColors=S.spec.typeColors||{}; S.spec.typeColors[type]=hex; }
+     else if(list.length){ S.palette=[hex].concat(S.palette.slice(1)); }
+     if(list.length) done.push("recoloured "+(type||"all elements")+" → "+hex);
+   }
+   if(/\bbigger|larger\b/.test(t)){ S.sizeScale=Math.min(4,S.sizeScale*1.25); P.arrange(); done.push("size ×1.25"); }
+   if(/\bsmaller\b/.test(t)){ S.sizeScale=Math.max(0.2,S.sizeScale*0.8); P.arrange(); done.push("size ×0.8"); }
+   if(/\b(shuffle|reshuffle|rearrange|re-arrange)\b/.test(t)){ S.seed=(S.seed||42)+1; P.arrange(); done.push("reshuffled (seed "+S.seed+")"); }
+   if(/\bgrid\b/.test(t)&&S.layout!=="grid"){ S.layout="grid"; P.arrange(); done.push("layout → grid"); }
+   if(/\bscattered\b/.test(t)&&S.layout!=="scattered"){ S.layout="scattered"; P.arrange(); done.push("layout → scattered"); }
+   ["flat","outline","duotone"].forEach(function(st){ if(new RegExp("\\b"+st+"\\b").test(t)&&S.style!==st){ S.style=st; S.elements.forEach(function(e){ if(!e.img) e.style=st; }); done.push("style → "+st); } });
+   if(/\bbackground\b/.test(t)&&hex){ S.bg="colour"; S.bgColor=hex; done.push("background → "+hex); }
+   if(!done.length){ snap=null; $("refineStatus").textContent="Nothing understood — try a colour, a count (add 4 hearts), bigger/smaller, grid/scattered, a style, or shuffle. Nothing was changed."; return; }
+   P.render(); if(typeof syncAll==="function") syncAll();
+   $("refineUndo").hidden=false;
+   $("refineStatus").textContent="Refined: "+done.join(" · ")+". Everything else is unchanged.";
+ }
+ $("refineApply").addEventListener("click",applyRefine);
+ $("refineUndo").addEventListener("click",function(){ if(!snap) return; var o=JSON.parse(snap); S.elements=o.elements; S.spec=o.spec; S.palette=o.palette; S.layout=o.layout; S.style=o.style; S.sizeScale=o.sizeScale; S.seed=o.seed; S.bg=o.bg; S.bgColor=o.bgColor; snap=null; P.render(); if(typeof syncAll==="function") syncAll(); $("refineUndo").hidden=true; $("refineStatus").textContent="Refine undone — back to the pre-refine panel."; });
+ window.PNGREFINE={apply:applyRefine};
+})();
+</script>
+</body>
 </html>
